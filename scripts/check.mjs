@@ -147,7 +147,7 @@ async function main() {
     if (monitors[c.id] === 'down' && !open) {
       history.outages.push({component: c.id, start: nowIso, end: null});
       const file = `incidents/${nowIso.slice(0, 10)}-${c.id}-${nowIso.slice(11, 16).replace(':', '')}.md`;
-      writeFileSync(file, `${AUTO_START(c)}## ${stamp(now)} · Investigating\nOur automatic checks can't reach ${c.name.toLowerCase()}. We're looking into it.${c.id === 'rides' ? " If you need a ride now, call your base's ride line." : ''}\n`);
+      writeFileSync(file, `${AUTO_START(c)}## ${stamp(now)} · Investigating\nOur automatic checks can't reach ${c.name.toLowerCase()}. We're looking into it.${c.id === 'rides' ? " If you need a ride now, call your base's usual safe-ride number." : ''}\n`);
       history.auto[c.id] = file;
       changed = true;
     }
