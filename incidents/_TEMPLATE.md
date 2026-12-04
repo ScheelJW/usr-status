@@ -4,7 +4,7 @@ affects: rides
 impact: major
 ---
 ## Investigating
-We're seeing ride requests fail and are looking into it. If you need a ride now, call your base's ride line.
+We're seeing ride requests fail and are looking into it. If you need a ride now, call your base's usual safe-ride number.
 
 <!--
 HOW TO POST AN INCIDENT (works from the GitHub phone app)

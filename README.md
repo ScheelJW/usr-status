@@ -34,4 +34,7 @@ Settings, Pages, Source: Deploy from a branch, Branch: `main`, folder `/ (root)`
 Cloudflare (never proxied), Enforce HTTPS on. Apps fall back to
 `raw.githubusercontent.com/ScheelJW/usr-status/main/status.json` if Cloudflare DNS is down.
 
-The source for these files is `ops/status-page/` in the main repository.
+Edit these files in `ops/status-page/` of the main repository first, then copy the change into the
+`ScheelJW/usr-status` repository in the same session. GitHub Pages serves the `usr-status` copy, so a change made
+only in the main repository never reaches the live page (the "ride line" wording stayed live for two weeks that
+way, fixed 2026-12-04).
