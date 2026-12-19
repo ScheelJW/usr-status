@@ -34,10 +34,10 @@
     }
   ],
   "checks": {
-    "checkedAt": "2026-12-19T12:49:14.174Z",
+    "checkedAt": "2026-12-19T20:22:06.365Z",
     "api": "up",
     "website": "up",
     "downSince": null
   },
-  "updatedAt": "2026-12-19T12:49:14.174Z"
+  "updatedAt": "2026-12-19T20:22:06.365Z"
 }
