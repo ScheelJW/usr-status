@@ -16,14 +16,19 @@ Planned work uses `impact: maintenance` with `starts:` and `ends:` times (UTC).
 
 ## What happens automatically
 
-`.github/workflows/check.yml` runs every 5 minutes from outside Cloudflare:
+`.github/workflows/check.yml` runs from outside Cloudflare. It asks GitHub for every 5 minutes, but in
+December 2026 GitHub really started it every 3 to 8 hours, so the page shows when it last checked and only says
+"Everything is working" for 45 minutes after a check. Posting an incident runs it at once.
 
-- Checks ride requests and the app (API), the website, the team console and team pages, and help and support.
+
+- Checks ride requests and the app (API), the website, team tools and team pages, and help and support.
 - When a check starts failing it opens an incident ("Investigating") on its own, and adds a
-  "Resolved" update with how long it lasted when the service answers again. Edit that file to add
+  "Resolved" update with the times it looked when the service answers again. Edit that file to add
   what happened.
-- Records outages in `history.json` for the 90-day uptime bars.
-- Builds `status.json` (for the app and website) and `incidents.json` (for this page).
+- Records outages in `history.json` for the 90-day uptime bars (from the first check that
+  saw it down to the first that saw it up again; it can have started before that).
+- Builds `status.json` (for the app and website) and `incidents.json` (for this page). The page itself is
+  `index.html` + `page.mjs`; its rules are tested in the main repository (`qa/status-page.test.mjs`).
 
 Ride messages and notifications are not checked automatically; they change only through incidents.
 

@@ -37,146 +37,28 @@
   .bars { display:flex; gap:2px; height:30px; margin:8px 0 4px; }
   .bars span { flex:1; border-radius:2px; background:var(--none); min-width:2px; }
   .bars span.ok { background:var(--ok); } .bars span.warn { background:var(--warn); } .bars span.bad { background:var(--bad); }
-  .bars span:hover, .bars span:focus { opacity:.7; outline:none; }
+  .bars span:hover { opacity:.7; }
   .scale { display:flex; justify-content:space-between; }
   #tip { position:fixed; pointer-events:none; background:var(--brand); color:var(--bg); font-size:13px; padding:6px 10px; border-radius:8px; max-width:260px; display:none; z-index:2; }
-  .day { padding:12px 0; border-top:1px solid var(--line); }
-  .day:first-child { border-top:0; padding-top:0; }
-  .day h4 { margin:0 0 4px; font-size:15px; }
-  details summary { cursor:pointer; color:var(--info); margin-top:8px; }
+  #history > :first-child { margin-top:0; } #history > :last-child { margin-bottom:0; }
+  summary { cursor:pointer; color:var(--info); padding:8px 0; }
   a { color:var(--info); }
 </style>
 </head>
 <body>
 <main>
   <header><img src="logo.png" alt=""><h1>Uniformed Safe Rides status</h1></header>
-  <div id="overall" class="card overall" role="status" aria-live="polite"><span class="dot"></span><span>Checking…</span></div>
+  <div id="overall" class="card overall" role="status"><span class="dot"></span><span>Loading…</span></div>
+  <p class="muted" id="checked"></p>
   <div id="active"></div>
   <div id="upcoming"></div>
   <h2>Services</h2>
   <div class="card" id="components"><p class="muted">Loading…</p></div>
-  <h2>Past incidents</h2>
+  <h2>Past problems</h2>
   <div class="card" id="history"><p class="muted">Loading…</p></div>
-  <p class="muted" id="checked"></p>
-  <p class="muted">If you need a ride and the app isn't working, call your base's usual safe-ride number. This page runs separately from the rest of Uniformed Safe Rides so it keeps working during an outage. Times are shown in your time zone.</p>
+  <p class="muted">If you need a ride and the app isn't working, call your base's usual safe-ride number. This page is kept apart from the rest of Uniformed Safe Rides, so it stays up during an outage. Times are in your time zone.</p>
 </main>
 <div id="tip" role="tooltip"></div>
-<script>
-const $ = id => document.getElementById(id);
-const DAY = 86400000;
-const STATE_LABEL = {operational: ['Operational', 'ok'], degraded: ['Having trouble', 'warn'], outage: ['Outage', 'bad'], maintenance: ['Maintenance', 'info']};
-const STATE_WORDS = {active: '', resolved: 'Resolved', scheduled: 'Scheduled', in_progress: 'In progress', completed: 'Completed'};
-function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-const when = iso => new Date(iso).toLocaleString(undefined, {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'});
-const dayName = ms => new Date(ms).toLocaleDateString(undefined, {weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'});
-const ago = iso => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : when(iso); };
-const startOfDay = ms => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
-async function load(path, fallback) { try { const r = await fetch(`${path}?t=${Date.now()}`, {cache: 'no-store'}); return r.ok ? await r.json() : fallback; } catch { return fallback; } }
-
-function incidentCard(i, open) {
-  const card = el('div', 'card incident');
-  const top = el('div');
-  top.append(el('span', `tag ${i.state === 'resolved' || i.state === 'completed' ? 'resolved' : i.impact}`, i.state === 'resolved' || i.state === 'completed' ? STATE_WORDS[i.state] : i.impact === 'major' ? 'Major' : i.impact === 'minor' ? 'Minor' : 'Maintenance'));
-  if (i.affects.length) top.append(el('span', 'muted', 'Affects ' + i.affects.map(id => (window.NAMES[id] || id)).join(', ')));
-  card.append(top, el('h3', null, i.title));
-  if (i.impact === 'maintenance' && i.starts) card.append(el('p', 'muted', `${when(i.starts)}${i.ends ? ' to ' + when(i.ends) : ''}`));
-  const list = el('ul', 'timeline');
-  for (const u of (open ? i.updates : i.updates)) {
-    const li = el('li');
-    li.append(el('b', null, u.status), el('p', null, u.message), el('span', 'muted', when(u.at)));
-    list.append(li);
-  }
-  card.append(list);
-  return card;
-}
-
-function dayColor(c, dayStart, history, incidents) {
-  const dayEnd = dayStart + DAY, now = Date.now();
-  const tracked = c.monitored ? Date.parse(history.startedAt || new Date().toISOString()) : Date.parse(window.FIRST_INCIDENT || new Date().toISOString());
-  const notes = [];
-  let down = 0, worst = 'ok';
-  if (c.monitored) for (const o of history.outages || []) {
-    if (o.component !== c.id) continue;
-    const s = Math.max(Date.parse(o.start), dayStart), e = Math.min(o.end ? Date.parse(o.end) : now, dayEnd);
-    if (e > s) down += e - s;
-  }
-  for (const i of incidents) {
-    if (!i.affects.includes(c.id) || i.impact === 'maintenance') continue;
-    const s = Date.parse(i.openedAt), e = i.closedAt ? Date.parse(i.closedAt) : now;
-    if (e < dayStart || s >= dayEnd) continue;
-    notes.push(i.title);
-    if (!c.monitored && i.impact === 'major') down += Math.min(e, dayEnd) - Math.max(s, dayStart);
-    if (i.impact === 'minor' && worst === 'ok') worst = 'warn';
-  }
-  const mins = Math.round(down / 60000);
-  if (mins >= 30) worst = 'bad'; else if (mins > 0 && worst === 'ok') worst = 'warn';
-  if (dayEnd <= tracked && !notes.length && !mins) return {cls: '', text: `${dayName(dayStart)}: no data yet`};
-  const text = `${dayName(dayStart)}: ${mins ? `down about ${mins} min` : 'no downtime'}${notes.length ? ' · ' + notes.join('; ') : ''}`;
-  return {cls: worst, text, up: 1 - down / DAY};
-}
-
-function render(status, incidentsFile, history) {
-  const incidents = incidentsFile.incidents || [];
-  const comps = status.components || [];
-  window.NAMES = Object.fromEntries(comps.map(c => [c.id, c.name]));
-  window.FIRST_INCIDENT = incidents.map(i => i.openedAt).sort()[0];
-  const fresh = status.checks && Date.now() - Date.parse(status.checks.checkedAt) < 45 * 60000;
-  const active = incidents.filter(i => i.state === 'active' || i.state === 'in_progress');
-  const worst = comps.reduce((w, c) => Math.max(w, {operational: 0, maintenance: 1, degraded: 2, outage: 3}[c.status] ?? 0), 0);
-
-  const o = $('overall');
-  const [text, cls] = !comps.length ? ['Status not confirmed yet', ''] : worst === 3 ? ['Some services are down. We are working on it.', 'bad'] : worst === 2 ? ['Some services are having trouble', 'warn'] : worst === 1 ? ['Maintenance in progress', 'info'] : ['All services are working', 'ok'];
-  o.className = 'card overall ' + cls; o.lastChild.textContent = text;
-
-  $('active').replaceChildren(...(active.length ? [el('h2', null, 'Current incidents'), ...active.map(i => incidentCard(i, true))] : []));
-  const upcoming = incidents.filter(i => i.state === 'scheduled').sort((a, b) => Date.parse(a.starts) - Date.parse(b.starts));
-  $('upcoming').replaceChildren(...(upcoming.length ? [el('h2', null, 'Scheduled maintenance'), ...upcoming.map(i => incidentCard(i, true))] : []));
-
-  const days = window.innerWidth < 600 ? 30 : 90, today = startOfDay(Date.now());
-  const box = $('components'); box.replaceChildren();
-  for (const c of comps) {
-    const row = el('div', 'comp');
-    const head = el('div', 'row');
-    const [label, scls] = STATE_LABEL[c.status] || STATE_LABEL.operational;
-    head.append(el('strong', null, c.name), el('span', 'state ' + scls, label));
-    const bars = el('div', 'bars'); bars.setAttribute('aria-label', `${c.name}, last ${days} days`);
-    let upSum = 0, upDays = 0;
-    for (let d = days - 1; d >= 0; d--) {
-      const info = dayColor(c, today - d * DAY, history, incidents);
-      const s = el('span', info.cls); s.tabIndex = 0; s.dataset.tip = info.text; s.setAttribute('aria-label', info.text);
-      if (info.up != null) { upSum += info.up; upDays++; }
-      bars.append(s);
-    }
-    const scale = el('div', 'scale muted');
-    scale.append(el('span', null, `${days} days ago`), el('span', null, upDays ? `${(100 * upSum / upDays).toFixed(2)}% uptime` : ''), el('span', null, 'Today'));
-    row.append(head, bars, scale);
-    if (!c.monitored) row.append(el('p', 'muted', 'Updated by our team when there is a problem.'));
-    box.append(row);
-  }
-
-  const past = incidents.filter(i => i.state === 'resolved' || i.state === 'completed');
-  const hist = $('history'); hist.replaceChildren();
-  const block = n => { const frag = document.createDocumentFragment();
-    for (let d = 0; d < n; d++) {
-      const start = today - d * DAY, list = past.filter(i => { const t = Date.parse(i.openedAt); return t >= start && t < start + DAY; });
-      const day = el('div', 'day'); day.append(el('h4', null, dayName(start)));
-      if (!list.length) day.append(el('p', 'muted', 'No incidents reported.'));
-      for (const i of list) { const det = el('details'); const sum = el('summary', null, `${i.title} (${STATE_WORDS[i.state].toLowerCase()} ${when(i.closedAt || i.openedAt)})`); det.append(sum, incidentCard(i, false)); day.append(det); }
-      frag.append(day);
-    } return frag; };
-  hist.append(block(7));
-  const older = past.filter(i => Date.parse(i.openedAt) < today - 6 * DAY);
-  if (older.length) { const more = el('details'); more.append(el('summary', null, `Older incidents (${older.length})`)); for (const i of older) more.append(incidentCard(i, false)); hist.append(more); }
-
-  $('checked').textContent = status.checks ? `Automatic checks run about every 5 minutes from outside our main hosting. Status last confirmed ${ago(status.checks.checkedAt)}.` : '';
-}
-
-const tip = $('tip');
-document.addEventListener('pointerover', e => { const t = e.target.dataset && e.target.dataset.tip; if (!t) { tip.style.display = 'none'; return; } tip.textContent = t; tip.style.display = 'block'; const r = e.target.getBoundingClientRect(); tip.style.left = Math.min(window.innerWidth - 270, Math.max(8, r.left - 120)) + 'px'; tip.style.top = (r.top - 44) + 'px'; });
-document.addEventListener('focusin', e => { const t = e.target.dataset && e.target.dataset.tip; if (t) { tip.textContent = t; tip.style.display = 'block'; const r = e.target.getBoundingClientRect(); tip.style.left = Math.min(window.innerWidth - 270, Math.max(8, r.left - 120)) + 'px'; tip.style.top = (r.top - 44) + 'px'; } });
-
-async function refresh() { const [s, i, h] = await Promise.all([load('status.json', {}), load('incidents.json', {incidents: []}), load('history.json', {outages: []})]); render(s, i, h); }
-refresh(); setInterval(refresh, 60000);
-</script>
+<script type="module" src="page.mjs"></script>
 </body>
 </html>
