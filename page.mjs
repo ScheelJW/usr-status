@@ -63,10 +63,10 @@ export function dayBar(c, dayStart, dayEnd, history, incidents, now) {
     if (i.impact === 'major') add(from, to);
   }
   const down = covered(downs), mins = Math.round(down / 60000), problem = down > 0 || notes.length > 0;
-  const watched = c.monitored ? Math.max(0, until - Math.max(dayStart, Date.parse(history.startedAt))) : 0;
+  const since = Math.max(dayStart, Date.parse(history.startedAt)), watched = c.monitored ? Math.max(0, until - since) : 0;
   if (!watched && !problem) return {cls: '', text: c.monitored ? 'not checked yet' : 'nothing reported', watched, down};
   const text = [down ? `seen down for about ${Math.max(1, mins)} min` : notes.length ? '' : 'no downtime seen', ...notes].filter(Boolean).join(' · ');
-  return {cls: mins >= 30 ? 'bad' : problem ? 'warn' : 'ok', text, watched, down: Math.min(down, watched)};
+  return {cls: mins >= 30 ? 'bad' : problem ? 'warn' : 'ok', text, watched, down: watched ? covered(downs.map(([from, to]) => [Math.max(from, since), Math.max(to, since)])) : 0};
 }
 
 /** Rounded down, so any downtime at all never reads as 100%. */
