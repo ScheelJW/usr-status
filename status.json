@@ -22,7 +22,7 @@
     },
     {
       "id": "console",
-      "name": "Team console and team pages",
+      "name": "Team tools and team pages",
       "monitored": true,
       "status": "operational"
     },
@@ -34,10 +34,10 @@
     }
   ],
   "checks": {
-    "checkedAt": "2026-12-25T23:40:22.684Z",
+    "checkedAt": "2026-12-26T03:22:06.628Z",
     "api": "up",
     "website": "up",
     "downSince": null
   },
-  "updatedAt": "2026-12-25T23:40:22.684Z"
+  "updatedAt": "2026-12-26T03:22:06.628Z"
 }
