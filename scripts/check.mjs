@@ -17,18 +17,20 @@ export const COMPONENTS = [
   {id: 'rides', name: 'Ride requests and the app', url: `${API}/health`},
   {id: 'messaging', name: 'Ride messages and notifications'},
   {id: 'website', name: 'Website', url: 'https://uniformedsaferides.org/'},
-  {id: 'console', name: 'Team console and team pages', url: 'https://gousr.app/'},
+  {id: 'console', name: 'Team tools and team pages', url: 'https://gousr.app/'},
   {id: 'support', name: 'Help and support', url: `${API}/support/health`},
 ];
 export const STATUSES = ['Investigating', 'Identified', 'Monitoring', 'Resolved', 'Scheduled', 'In progress', 'Completed', 'Update'];
-const REFRESH_WHEN_UP_MS = 6 * 3600_000;
+/** While nothing changes, status.json still gets a new check time this often: the page and the app read its age. */
+const REFRESH_WHEN_UP_MS = 30 * 60_000;
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function isUp(url) {
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
       const res = await fetch(url, {signal: AbortSignal.timeout(15_000), headers: {'user-agent': 'usr-status-check'}});
-      if (res.status < 500) return true;
+      // A missing page is an outage too (a broken deploy answers 404). 403 isn't: a firewall may refuse GitHub alone.
+      if (res.status < 500 && res.status !== 404) return true;
     } catch { /* try again */ }
     if (attempt < 3) await sleep(15_000);
   }
@@ -155,12 +157,11 @@ async function main() {
       open.end = nowIso;
       const file = history.auto[c.id];
       if (file && existsSync(file)) {
-        const {incident} = parseIncident(file, readFileSync(file, 'utf8'), now);
+        const text = readFileSync(file, 'utf8'), {incident} = parseIncident(file, text, now);
         if (incident.state === 'active') {
-          const text = readFileSync(file, 'utf8');
           const fm = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/.exec(text);
-          const mins = Math.max(1, Math.round((now - Date.parse(open.start)) / 60000));
-          const note = `## ${stamp(now)} · Resolved\nWorking again. Our automatic checks saw this down for about ${mins} minute${mins === 1 ? '' : 's'}. We'll add what happened here.\n\n`;
+          // Checks can be hours apart, so say when we looked, not how long it was down.
+          const note = `## ${stamp(now)} · Resolved\nWorking again. Our checks saw it down at ${stamp(open.start)} and working at ${stamp(now)}.\n\n`;
           writeFileSync(file, fm ? fm[0] + note + text.slice(fm[0].length) : note + text);
         }
       }
